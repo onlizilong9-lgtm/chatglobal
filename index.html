@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Chat</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  :root {
+    --bg: #0f0f0f; --surface: #1a1a1a; --surface2: #222;
+    --border: #2a2a2a; --text: #e8e8e8; --text-muted: #666;
+    --bubble-me: #2a2a2a; --bubble-other: #1e1e1e; --input-bg: #1a1a1a;
+    --font: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+  html, body { height: 100%; background: var(--bg); color: var(--text); font-family: var(--font); font-size: 15px; overflow: hidden; }
+
+  /* AUTH */
+  .screen { display: none; height: 100vh; flex-direction: column; }
+  #auth-screen { overflow-y: auto; padding: 40px 24px 32px; justify-content: center; }
+  .auth-logo { font-size: 12px; letter-spacing: 0.15em; text-transform: uppercase; color: var(--text-muted); margin-bottom: 36px; }
+  .auth-title { font-size: 26px; font-weight: 600; letter-spacing: -0.5px; margin-bottom: 6px; }
+  .auth-sub { font-size: 14px; color: var(--text-muted); margin-bottom: 28px; }
+  .tab-row { display: flex; border-bottom: 1px solid var(--border); margin-bottom: 24px; }
+  .tab-btn { flex: 1; background: none; border: none; color: var(--text-muted); font-size: 14px; font-family: var(--font); padding: 10px 0; cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; transition: color .2s, border-color .2s; }
+  .tab-btn.active { color: var(--text); border-bottom-color: var(--text); }
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-size: 11px; letter-spacing: 0.06em; color: var(--text-muted); margin-bottom: 7px; text-transform: uppercase; }
+  .field input { width: 100%; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; color: var(--text); font-size: 15px; font-family: var(--font); outline: none; transition: border-color .2s; }
+  .field input:focus { border-color: #444; }
+  .btn-primary { width: 100%; background: var(--text); color: #0f0f0f; border: none; border-radius: 8px; padding: 13px; font-size: 15px; font-weight: 600; font-family: var(--font); cursor: pointer; margin-top: 6px; transition: opacity .2s; }
+  .btn-primary:active { opacity: .8; }
+  .btn-primary:disabled { opacity: .4; cursor: not-allowed; }
+  .divider { display: flex; align-items: center; gap: 10px; margin: 18px 0; }
+  .divider::before, .divider::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+  .divider span { font-size: 12px; color: var(--text-muted); }
+  .btn-social { width: 100%; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 13px; font-size: 14px; font-weight: 500; font-family: var(--font); color: var(--text); cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 10px; transition: border-color .2s; }
+  .btn-social:active { opacity: .8; }
+  .btn-social svg { flex-shrink: 0; }
+  .auth-error { font-size: 13px; color: #f87171; margin-top: 10px; min-height: 18px; text-align: center; }
+
+  /* OTP SCREEN */
+  #otp-screen { padding: 40px 24px; justify-content: center; }
+  #otp-screen .auth-sub { margin-bottom: 24px; }
+  .otp-inputs { display: flex; gap: 10px; justify-content: center; margin: 24px 0; }
+  .otp-inputs input { width: 44px; height: 52px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; color: var(--text); font-size: 22px; font-family: var(--font); text-align: center; outline: none; transition: border-color .2s; }
+  .otp-inputs input:focus { border-color: #555; }
+
+  /* VERIFY SCREEN */
+  #verify-screen { padding: 40px 24px; justify-content: center; }
+
+  /* CHAT */
+  #chat-screen { }
+  .chat-header { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; border-bottom: 1px solid var(--border); background: var(--bg); flex-shrink: 0; }
+  .header-left { display: flex; align-items: center; gap: 10px; }
+  .room-avatar { width: 34px; height: 34px; border-radius: 50%; background: var(--surface2); border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; font-size: 15px; }
+  .room-info strong { display: block; font-size: 15px; font-weight: 600; }
+  .room-info span { font-size: 12px; color: var(--text-muted); }
+  #online-count { color: #4ade80; }
+  .btn-logout { background: none; border: 1px solid var(--border); border-radius: 6px; color: var(--text-muted); font-size: 12px; font-family: var(--font); padding: 6px 12px; cursor: pointer; }
+  #messages { flex: 1; overflow-y: auto; padding: 16px 16px 8px; display: flex; flex-direction: column; gap: 2px; scrollbar-width: none; }
+  #messages::-webkit-scrollbar { display: none; }
+  .msg-group { display: flex; flex-direction: column; margin-bottom: 10px; }
+  .msg-group.me { align-items: flex-end; }
+  .msg-group.other { align-items: flex-start; }
+  .msg-sender { font-size: 11px; color: var(--text-muted); margin-bottom: 4px; padding: 0 4px; }
+  .bubble { max-width: 75%; padding: 10px 13px; border-radius: 14px; font-size: 15px; line-height: 1.45; word-break: break-word; }
+  .msg-group.me .bubble { background: var(--bubble-me); border: 1px solid #333; border-bottom-right-radius: 4px; }
+  .msg-group.other .bubble { background: var(--bubble-other); border: 1px solid var(--border); border-bottom-left-radius: 4px; }
+  .bubble + .bubble { margin-top: 2px; }
+  .msg-time { font-size: 10px; color: var(--text-muted); margin-top: 4px; padding: 0 4px; }
+  .date-divider { display: flex; align-items: center; gap: 10px; margin: 14px 0; }
+  .date-divider::before, .date-divider::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+  .date-divider span { font-size: 11px; color: var(--text-muted); white-space: nowrap; }
+  .empty-state { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--text-muted); gap: 8px; }
+  .empty-state span { font-size: 28px; }
+  .input-bar { display: flex; align-items: flex-end; gap: 10px; padding: 10px 14px 16px; border-top: 1px solid var(--border); background: var(--bg); flex-shrink: 0; }
+  #msg-input { flex: 1; background: var(--input-bg); border: 1px solid var(--border); border-radius: 20px; padding: 10px 16px; color: var(--text); font-size: 15px; font-family: var(--font); outline: none; resize: none; max-height: 100px; line-height: 1.4; transition: border-color .2s; scrollbar-width: none; }
+  #msg-input::-webkit-scrollbar { display: none; }
+  #msg-input:focus { border-color: #3a3a3a; }
+  #msg-input::placeholder { color: var(--text-muted); }
+  #send-btn { width: 40px; height: 40px; border-radius: 50%; background: var(--text); border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: opacity .2s, transform .1s; }
+  #send-btn:active { transform: scale(.92); }
+  #send-btn:disabled { opacity: .3; cursor: not-allowed; }
+
+  /* LOADING */
+  #loading-screen { height: 100vh; display: flex; align-items: center; justify-content: center; background: var(--bg); }
+  .spinner { width: 24px; height: 24px; border: 2px solid var(--border); border-top-color: var(--text); border-radius: 50%; animation: spin .7s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* recaptcha hidden */
+  #recaptcha-container { position: fixed; bottom: 0; left: 0; opacity: 0; pointer-events: none; }
+</style>
+</head>
+<body>
+
+<div id="loading-screen"><div class="spinner"></div></div>
+
+<!-- AUTH -->
+<div id="auth-screen" class="screen">
+  <div class="auth-logo">Chat App</div>
+  <h1 class="auth-title">Selamat datang</h1>
+  <p class="auth-sub">Masuk atau buat akun untuk mulai chat.</p>
+
+  <div class="tab-row">
+    <button class="tab-btn active" id="tab-login" onclick="switchTab('login')">Masuk</button>
+    <button class="tab-btn" id="tab-register" onclick="switchTab('register')">Daftar</button>
+  </div>
+
+  <div id="login-form">
+    <div class="field"><label>Email</label><input type="email" id="login-email" placeholder="email@kamu.com" autocomplete="email"></div>
+    <div class="field"><label>Password</label><input type="password" id="login-pass" placeholder="••••••••" autocomplete="current-password"></div>
+    <button class="btn-primary" id="login-btn" onclick="doLogin()">Masuk</button>
+    <div class="divider"><span>atau</span></div>
+    <button class="btn-social" onclick="doGoogleLogin()">
+      <svg width="18" height="18" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.18 1.48-4.97 2.31-8.16 2.31-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/><path fill="none" d="M0 0h48v48H0z"/></svg>
+      Masuk dengan Google
+    </button>
+    <button class="btn-social" onclick="showPhoneScreen()">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07A19.5 19.5 0 013.07 9.81a19.79 19.79 0 01-3.07-8.72A2 2 0 012.18 1h3a2 2 0 012 1.72c.127.96.361 1.903.7 2.81a2 2 0 01-.45 2.11L6.91 8.15a16 16 0 006.94 6.94l1.41-1.41a2 2 0 012.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0122 16.92z"/></svg>
+      Masuk dengan Nomor HP
+    </button>
+  </div>
+
+  <div id="register-form" style="display:none">
+    <div class="field"><label>Nama</label><input type="text" id="reg-name" placeholder="Nama kamu" autocomplete="name"></div>
+    <div class="field"><label>Email</label><input type="email" id="reg-email" placeholder="email@kamu.com" autocomplete="email"></div>
+    <div class="field"><label>Password</label><input type="password" id="reg-pass" placeholder="Min. 6 karakter" autocomplete="new-password"></div>
+    <button class="btn-primary" id="register-btn" onclick="doRegister()">Buat akun</button>
+    <div class="divider"><span>atau</span></div>
+    <button class="btn-social" onclick="doGoogleLogin()">
+      <svg width="18" height="18" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.18 1.48-4.97 2.31-8.16 2.31-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/><path fill="none" d="M0 0h48v48H0z"/></svg>
+      Daftar dengan Google
+    </button>
+  </div>
+  <div class="auth-error" id="auth-error"></div>
+</div>
+
+<!-- PHONE -->
+<div id="phone-screen" class="screen" style="padding:40px 24px;justify-content:center;">
+  <div class="auth-logo">Chat App</div>
+  <h1 class="auth-title">Nomor HP</h1>
+  <p class="auth-sub">Masukkan nomor HP kamu dengan kode negara.</p>
+  <div class="field"><label>Nomor HP</label><input type="tel" id="phone-input" placeholder="+628xxxxxxxxxx"></div>
+  <button class="btn-primary" id="send-otp-btn" onclick="sendOTP()">Kirim Kode OTP</button>
+  <button class="btn-primary" onclick="showAuth()" style="background:transparent;color:var(--text-muted);border:none;margin-top:8px;font-weight:400;">Kembali</button>
+  <div class="auth-error" id="phone-error"></div>
+  <div id="recaptcha-container"></div>
+</div>
+
+<!-- OTP -->
+<div id="otp-screen" class="screen" style="padding:40px 24px;justify-content:center;">
+  <div class="auth-logo">Chat App</div>
+  <h1 class="auth-title">Masukkan Kode</h1>
+  <p class="auth-sub" id="otp-label">Kode 6 digit dikirim ke nomor kamu.</p>
+  <div class="otp-inputs">
+    <input type="number" maxlength="1" class="otp-digit" id="d0">
+    <input type="number" maxlength="1" class="otp-digit" id="d1">
+    <input type="number" maxlength="1" class="otp-digit" id="d2">
+    <input type="number" maxlength="1" class="otp-digit" id="d3">
+    <input type="number" maxlength="1" class="otp-digit" id="d4">
+    <input type="number" maxlength="1" class="otp-digit" id="d5">
+  </div>
+  <button class="btn-primary" id="verify-otp-btn" onclick="verifyOTP()">Verifikasi</button>
+  <button class="btn-primary" onclick="showPhoneScreen()" style="background:transparent;color:var(--text-muted);border:none;margin-top:8px;font-weight:400;">Kirim ulang</button>
+  <div class="auth-error" id="otp-error"></div>
+</div>
+
+<!-- VERIFY EMAIL -->
+<div id="verify-screen" class="screen" style="padding:40px 24px;justify-content:center;">
+  <div class="auth-logo">Chat App</div>
+  <h1 class="auth-title">Cek email kamu</h1>
+  <p class="auth-sub" id="verify-label">Link verifikasi dikirim ke email kamu.</p>
+  <button class="btn-primary" onclick="checkVerified()">Sudah verifikasi</button>
+  <button class="btn-primary" onclick="resendVerification()" id="resend-btn" style="background:transparent;color:var(--text);border:1px solid var(--border);margin-top:10px;">Kirim ulang email</button>
+  <button class="btn-primary" onclick="doLogout()" style="background:transparent;color:var(--text-muted);border:none;margin-top:6px;font-weight:400;">Keluar</button>
+  <div class="auth-error" id="verify-msg" style="color:var(--text-muted)"></div>
+</div>
+
+<!-- CHAT -->
+<div id="chat-screen" class="screen">
+  <div class="chat-header">
+    <div class="header-left">
+      <div class="room-avatar">💬</div>
+      <div class="room-info">
+        <strong>Global Chat</strong>
+        <span><span id="online-count">0</span> online</span>
+      </div>
+    </div>
+    <button class="btn-logout" onclick="doLogout()">Keluar</button>
+  </div>
+  <div id="messages"></div>
+  <div class="input-bar">
+    <textarea id="msg-input" placeholder="Tulis pesan..." rows="1"></textarea>
+    <button id="send-btn" onclick="sendMessage()" disabled>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+        <path d="M22 2L11 13" stroke="#0f0f0f" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M22 2L15 22L11 13L2 9L22 2Z" stroke="#0f0f0f" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </button>
+  </div>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-app.js";
+import {
+  getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword,
+  signOut, onAuthStateChanged, updateProfile, sendEmailVerification,
+  reload, GoogleAuthProvider, signInWithPopup,
+  RecaptchaVerifier, signInWithPhoneNumber
+} from "https://www.gstatic.com/firebasejs/12.15.0/firebase-auth.js";
+import {
+  getDatabase, ref, push, onValue, onDisconnect,
+  set, serverTimestamp, query, orderByChild, limitToLast, remove
+} from "https://www.gstatic.com/firebasejs/12.15.0/firebase-database.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyCWh-3rWYn4GK8cH9ncMo_Tc4e3W-zMO-M",
+  authDomain: "damar-d1d7c.firebaseapp.com",
+  databaseURL: "https://damar-d1d7c-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "damar-d1d7c",
+  storageBucket: "damar-d1d7c.firebasestorage.app",
+  messagingSenderId: "82735718061",
+  appId: "1:82735718061:web:b72d0449776d4f07c3b024"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getDatabase(app);
+
+let currentUser = null, onlineRef = null, msgListener = null, onlineListener = null;
+let confirmationResult = null, recaptchaVerifier = null;
+
+// ── SCREENS ──
+const screens = ['loading-screen','auth-screen','phone-screen','otp-screen','verify-screen','chat-screen'];
+function show(id) {
+  screens.forEach(s => {
+    const el = document.getElementById(s);
+    if (s === 'loading-screen') el.style.display = s === id ? 'flex' : 'none';
+    else el.style.display = s === id ? 'flex' : 'none';
+  });
+}
+
+window.showAuth = () => {
+  show('auth-screen');
+  if (msgListener) { msgListener(); msgListener = null; }
+  if (onlineListener) { onlineListener(); onlineListener = null; }
+};
+window.showPhoneScreen = () => { show('phone-screen'); initRecaptcha(); };
+
+// ── AUTH STATE ──
+onAuthStateChanged(auth, user => {
+  document.getElementById('loading-screen').style.display = 'none';
+  if (user) {
+    currentUser = user;
+    // Phone users skip email verification
+    if (!user.emailVerified && user.providerData[0]?.providerId === 'password') {
+      show('verify-screen');
+      document.getElementById('verify-label').textContent = `Link verifikasi dikirim ke ${user.email}.`;
+    } else {
+      show('chat-screen');
+      setupOnlinePresence();
+      listenMessages();
+    }
+  } else {
+    currentUser = null;
+    showAuth();
+  }
+});
+
+// ── TAB ──
+window.switchTab = tab => {
+  document.getElementById('login-form').style.display = tab === 'login' ? 'block' : 'none';
+  document.getElementById('register-form').style.display = tab === 'register' ? 'block' : 'none';
+  document.getElementById('tab-login').classList.toggle('active', tab === 'login');
+  document.getElementById('tab-register').classList.toggle('active', tab === 'register');
+  document.getElementById('auth-error').textContent = '';
+};
+
+// ── EMAIL LOGIN ──
+window.doLogin = async () => {
+  const email = document.getElementById('login-email').value.trim();
+  const pass = document.getElementById('login-pass').value;
+  const btn = document.getElementById('login-btn');
+  const err = document.getElementById('auth-error');
+  err.textContent = '';
+  if (!email || !pass) { err.textContent = 'Email dan password harus diisi.'; return; }
+  btn.disabled = true; btn.textContent = 'Masuk...';
+  try { await signInWithEmailAndPassword(auth, email, pass); }
+  catch(e) { err.textContent = translateError(e.code); btn.disabled = false; btn.textContent = 'Masuk'; }
+};
+
+// ── EMAIL REGISTER ──
+window.doRegister = async () => {
+  const name = document.getElementById('reg-name').value.trim();
+  const email = document.getElementById('reg-email').value.trim();
+  const pass = document.getElementById('reg-pass').value;
+  const btn = document.getElementById('register-btn');
+  const err = document.getElementById('auth-error');
+  err.textContent = '';
+  if (!name || !email || !pass) { err.textContent = 'Semua field harus diisi.'; return; }
+  if (pass.length < 6) { err.textContent = 'Password minimal 6 karakter.'; return; }
+  btn.disabled = true; btn.textContent = 'Membuat akun...';
+  try {
+    const cred = await createUserWithEmailAndPassword(auth, email, pass);
+    await updateProfile(cred.user, { displayName: name });
+    await sendEmailVerification(cred.user);
+    currentUser = cred.user;
+    show('verify-screen');
+    document.getElementById('verify-label').textContent = `Link verifikasi dikirim ke ${email}.`;
+  } catch(e) { err.textContent = translateError(e.code); btn.disabled = false; btn.textContent = 'Buat akun'; }
+};
+
+// ── GOOGLE LOGIN ──
+window.doGoogleLogin = async () => {
+  const err = document.getElementById('auth-error');
+  err.textContent = '';
+  try {
+    const provider = new GoogleAuthProvider();
+    await signInWithPopup(auth, provider);
+  } catch(e) {
+    if (e.code !== 'auth/popup-closed-by-user') err.textContent = translateError(e.code);
+  }
+};
+
+// ── PHONE / OTP ──
+function initRecaptcha() {
+  if (recaptchaVerifier) return;
+  recaptchaVerifier = new RecaptchaVerifier(auth, 'recaptcha-container', { size: 'invisible' });
+}
+
+window.sendOTP = async () => {
+  const phone = document.getElementById('phone-input').value.trim();
+  const btn = document.getElementById('send-otp-btn');
+  const err = document.getElementById('phone-error');
+  err.textContent = '';
+  if (!phone.startsWith('+') || phone.length < 8) { err.textContent = 'Format nomor salah. Contoh: +628123456789'; return; }
+  btn.disabled = true; btn.textContent = 'Mengirim...';
+  try {
+    confirmationResult = await signInWithPhoneNumber(auth, phone, recaptchaVerifier);
+    document.getElementById('otp-label').textContent = `Kode OTP dikirim ke ${phone}.`;
+    show('otp-screen');
+    document.getElementById('d0').focus();
+  } catch(e) {
+    err.textContent = translateError(e.code);
+    btn.disabled = false; btn.textContent = 'Kirim Kode OTP';
+    recaptchaVerifier = null;
+    initRecaptcha();
+  }
+};
+
+window.verifyOTP = async () => {
+  const code = [0,1,2,3,4,5].map(i => document.getElementById('d'+i).value).join('');
+  const btn = document.getElementById('verify-otp-btn');
+  const err = document.getElementById('otp-error');
+  err.textContent = '';
+  if (code.length < 6) { err.textContent = 'Masukkan 6 digit kode.'; return; }
+  btn.disabled = true; btn.textContent = 'Memverifikasi...';
+  try { await confirmationResult.confirm(code); }
+  catch(e) { err.textContent = 'Kode salah atau kadaluarsa.'; btn.disabled = false; btn.textContent = 'Verifikasi'; }
+};
+
+// OTP input auto-jump
+document.querySelectorAll('.otp-digit').forEach((input, i) => {
+  input.addEventListener('input', e => {
+    const val = e.target.value.replace(/\D/g,'');
+    e.target.value = val.slice(-1);
+    if (val && i < 5) document.getElementById('d'+(i+1)).focus();
+  });
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Backspace' && !e.target.value && i > 0) document.getElementById('d'+(i-1)).focus();
+  });
+});
+
+// ── VERIFY EMAIL ──
+window.checkVerified = async () => {
+  const msg = document.getElementById('verify-msg');
+  msg.textContent = 'Memeriksa...'; msg.style.color = 'var(--text-muted)';
+  try {
+    await reload(auth.currentUser);
+    if (auth.currentUser.emailVerified) {
+      currentUser = auth.currentUser;
+      show('chat-screen');
+      setupOnlinePresence();
+      listenMessages();
+    } else { msg.textContent = 'Belum diverifikasi. Cek inbox atau folder spam.'; msg.style.color = '#f87171'; }
+  } catch(e) { msg.textContent = 'Gagal memeriksa. Coba lagi.'; msg.style.color = '#f87171'; }
+};
+
+window.resendVerification = async () => {
+  const btn = document.getElementById('resend-btn');
+  const msg = document.getElementById('verify-msg');
+  btn.disabled = true; btn.textContent = 'Mengirim...';
+  try {
+    await sendEmailVerification(auth.currentUser);
+    msg.textContent = 'Email terkirim!'; msg.style.color = '#4ade80';
+    setTimeout(() => { btn.disabled = false; btn.textContent = 'Kirim ulang email'; }, 30000);
+  } catch(e) { msg.textContent = 'Gagal kirim. Tunggu lalu coba lagi.'; msg.style.color = '#f87171'; btn.disabled = false; btn.textContent = 'Kirim ulang email'; }
+};
+
+// ── LOGOUT ──
+window.doLogout = async () => {
+  if (onlineRef) await remove(onlineRef);
+  await signOut(auth);
+};
+
+// ── ONLINE ──
+function setupOnlinePresence() {
+  if (!currentUser) return;
+  onlineRef = ref(db, `online/${currentUser.uid}`);
+  set(onlineRef, { name: currentUser.displayName || currentUser.email || currentUser.phoneNumber, since: serverTimestamp() });
+  onDisconnect(onlineRef).remove();
+  onlineListener = onValue(ref(db, 'online'), snap => {
+    document.getElementById('online-count').textContent = snap.exists() ? Object.keys(snap.val()).length : 0;
+  });
+}
+
+// ── MESSAGES ──
+function listenMessages() {
+  const el = document.getElementById('messages');
+  const q = query(ref(db, 'chats/global'), orderByChild('waktu'), limitToLast(100));
+  msgListener = onValue(q, snap => {
+    if (!snap.exists()) { el.innerHTML = `<div class="empty-state"><span>💬</span><p>Belum ada pesan. Mulai percakapan!</p></div>`; return; }
+    const msgs = []; snap.forEach(c => msgs.push({ id: c.key, ...c.val() }));
+    renderMessages(msgs);
+  });
+}
+
+function renderMessages(msgs) {
+  const el = document.getElementById('messages');
+  const wasBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 60;
+  let html = '', lastDate = '', lastUid = '', group = [];
+  const flush = () => {
+    if (!group.length) return;
+    const f = group[0], isMe = f.uid === currentUser?.uid;
+    html += `<div class="msg-group ${isMe ? 'me' : 'other'}">`;
+    if (!isMe) html += `<div class="msg-sender">${esc(f.user)}</div>`;
+    group.forEach(m => html += `<div class="bubble">${esc(m.pesan)}</div>`);
+    html += `<div class="msg-time">${formatTime(group[group.length-1].waktu)}</div></div>`;
+    group = [];
+  };
+  msgs.forEach(m => {
+    const d = formatDate(m.waktu);
+    if (d !== lastDate) { flush(); html += `<div class="date-divider"><span>${d}</span></div>`; lastDate = d; lastUid = ''; }
+    if (m.uid !== lastUid) { flush(); lastUid = m.uid; }
+    group.push(m);
+  });
+  flush();
+  el.innerHTML = html;
+  if (wasBottom) el.scrollTop = el.scrollHeight;
+}
+
+window.sendMessage = async () => {
+  const input = document.getElementById('msg-input');
+  const text = input.value.trim();
+  if (!text || !currentUser) return;
+  input.value = ''; input.style.height = 'auto';
+  document.getElementById('send-btn').disabled = true;
+  await push(ref(db, 'chats/global'), {
+    uid: currentUser.uid,
+    user: currentUser.displayName || currentUser.email || currentUser.phoneNumber || 'User',
+    pesan: text, waktu: Date.now()
+  });
+  document.getElementById('messages').scrollTop = 99999;
+};
+
+const input = document.getElementById('msg-input');
+const sendBtn = document.getElementById('send-btn');
+input.addEventListener('input', () => {
+  sendBtn.disabled = !input.value.trim();
+  input.style.height = 'auto';
+  input.style.height = Math.min(input.scrollHeight, 100) + 'px';
+});
+input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); } });
+
+function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>'); }
+function formatTime(ts) { return ts ? new Date(ts).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}) : ''; }
+function formatDate(ts) {
+  if (!ts) return '';
+  const d = new Date(ts), today = new Date(), yest = new Date(today);
+  yest.setDate(today.getDate()-1);
+  if (d.toDateString() === today.toDateString()) return 'Hari ini';
+  if (d.toDateString() === yest.toDateString()) return 'Kemarin';
+  return d.toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'});
+}
+function translateError(code) {
+  const m = {
+    'auth/invalid-email':'Format email tidak valid.',
+    'auth/user-not-found':'Akun tidak ditemukan.',
+    'auth/wrong-password':'Password salah.',
+    'auth/email-already-in-use':'Email sudah dipakai.',
+    'auth/weak-password':'Password terlalu lemah.',
+    'auth/too-many-requests':'Terlalu banyak percobaan. Coba lagi nanti.',
+    'auth/invalid-credential':'Email atau password salah.',
+    'auth/network-request-failed':'Tidak ada koneksi internet.',
+    'auth/invalid-phone-number':'Format nomor HP salah.',
+    'auth/missing-phone-number':'Masukkan nomor HP.',
+    'auth/quota-exceeded':'Kuota SMS habis. Coba lagi besok.',
+    'auth/popup-blocked':'Popup diblokir browser. Izinkan popup lalu coba lagi.',
+  };
+  return m[code] || 'Terjadi kesalahan. Coba lagi.';
+}
+
+// init
+show('loading-screen');
+</script>
+</body>
+</html>
